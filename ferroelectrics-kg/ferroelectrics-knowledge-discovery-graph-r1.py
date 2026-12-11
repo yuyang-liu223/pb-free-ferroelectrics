@@ -2041,6 +2041,274 @@ def ensure_ontology_populated() -> "FerroelectricOntology":
 
 
 # ============================================================================
+# CSV ONTOLOGY REFINEMENT PIPELINE
+# ----------------------------------------------------------------------------
+# Reads a Phase-Field Metadata CSV (pfm-metadatabase.csv) and dynamically
+# injects new concepts, hierarchies, and relationships into the
+# FerroelectricOntology instance at runtime.
+#
+# Expected CSV columns (missing columns are gracefully ignored):
+#   concept_name       -- canonical name of the concept
+#   concept_type       -- category (MATERIAL, PROPERTY, PHENOMENON, PARAMETER, ...)
+#   definition         -- brief scientific definition
+#   synonyms           -- semicolon-separated aliases
+#   hypernyms          -- semicolon-separated parent concepts
+#   hyponyms           -- semicolon-separated child concepts
+#   target_concept     -- target node for a causal relationship
+#   relationship_type  -- edge type (DRIVES, BOUNDS, CAUSES, etc.)
+#   confidence         -- edge weight (0.0 to 1.0)
+# ============================================================================
+
+# Optional column mapping for non-standard CSV headers
+_CSV_COLUMN_MAP: Dict[str, str] = {
+    "Node": "concept_name",
+    "Type": "concept_type",
+    "Description": "definition",
+    "Aliases": "synonyms",
+    "Parent": "hypernyms",
+    "Child": "hyponyms",
+    "Target": "target_concept",
+    "Edge_Type": "relationship_type",
+    "Weight": "confidence",
+}
+
+
+def refine_ontology_from_csv(ontology: "FerroelectricOntology",
+                             csv_path: str) -> Dict[str, int]:
+    """Read a PFM metadata CSV and inject concepts/relationships into the ontology.
+
+    This function is memory-safe (uses tempfile), idempotent (updates existing
+    concepts rather than duplicating), and NLP-ready (rebuilds the synonym
+    index after injection so new terms are immediately resolvable by the
+    AdvancedConceptResolver and FallbackAnalyzer).
+
+    Parameters
+    ----------
+    ontology : FerroelectricOntology
+        The ontology instance to refine (usually from ``st.session_state``).
+    csv_path : str
+        Path to the CSV file (or a temporary path created from an uploader).
+
+    Returns
+    -------
+    dict
+        Statistics: ``{"concepts_added": int, "relationships_added": int,
+        "skipped": int}``.
+    """
+    import tempfile
+    import os
+
+    df = pd.read_csv(csv_path)
+
+    # --- Normalise column names if the CSV uses non-standard headers ---
+    df = df.rename(columns={
+        k: v for k, v in _CSV_COLUMN_MAP.items() if k in df.columns
+    })
+
+    stats: Dict[str, int] = {
+        "concepts_added": 0,
+        "relationships_added": 0,
+        "skipped": 0,
+    }
+
+    for _, row in df.iterrows():
+        cname = str(row.get("concept_name", "")).strip()
+        if not cname or cname.lower() == "nan":
+            stats["skipped"] += 1
+            continue
+
+        # 1. Parse concept type
+        ctype_str = str(row.get("concept_type", "general")).upper().replace(" ", "_")
+        try:
+            ctype = ConceptType[ctype_str]
+        except KeyError:
+            ctype = ConceptType.GENERAL
+
+        # 2. Parse definition
+        definition = str(row.get("definition", "")).strip()
+        if definition.lower() == "nan":
+            definition = ""
+
+        # 3. Parse synonyms (semicolon-separated)
+        synonyms_raw = str(row.get("synonyms", ""))
+        synonyms = set(
+            s.strip().lower()
+            for s in synonyms_raw.split(";")
+            if s.strip() and s.strip().lower() != "nan"
+        )
+
+        # 4. Add or update concept
+        if cname not in ontology.concepts:
+            new_node = ConceptNode(
+                canonical_name=cname,
+                concept_type=ctype,
+                synonyms=synonyms,
+                definition=definition,
+            )
+            ontology.concepts[cname] = new_node
+            stats["concepts_added"] += 1
+        else:
+            # Update existing concept in-place
+            existing = ontology.concepts[cname]
+            existing.synonyms.update(synonyms)
+            if definition:
+                existing.definition = definition
+
+        # 5. Register synonyms in the NLP lookup index
+        ontology.synonym_to_canonical[cname.lower()] = cname
+        for syn in synonyms:
+            ontology.synonym_to_canonical[syn] = cname
+
+        # 6. Handle hierarchy (hypernyms / hyponyms)
+        for hierarchy_key in ("hypernyms", "hyponyms"):
+            raw_data = str(row.get(hierarchy_key, ""))
+            if raw_data and raw_data.lower() != "nan":
+                items = set(
+                    h.strip()
+                    for h in raw_data.split(";")
+                    if h.strip() and h.strip().lower() != "nan"
+                )
+                if cname in ontology.concepts:
+                    node = ontology.concepts[cname]
+                    # Ensure the attribute exists as a set
+                    current = getattr(node, hierarchy_key, None)
+                    if current is None:
+                        setattr(node, hierarchy_key, items)
+                    else:
+                        current.update(items)
+
+        # 7. Handle relationships (edges)
+        target = str(row.get("target_concept", "")).strip()
+        rel_type_str = (
+            str(row.get("relationship_type", ""))
+            .strip()
+            .upper()
+            .replace(" ", "_")
+        )
+        try:
+            conf = float(row.get("confidence", 1.0))
+        except (ValueError, TypeError):
+            conf = 1.0
+
+        if (target and target.lower() != "nan"
+                and rel_type_str and rel_type_str.lower() != "nan"):
+            try:
+                rel_type = RelationshipType[rel_type_str]
+            except KeyError:
+                rel_type = RelationshipType.INFLUENCES
+
+            # Avoid exact-duplicate edges
+            is_dup = any(
+                r.source == cname and r.target == target and r.rel_type == rel_type
+                for r in ontology.relationships
+            )
+            if not is_dup:
+                rel = Relationship(
+                    source=cname,
+                    target=target,
+                    rel_type=rel_type,
+                    confidence=conf,
+                    evidence="pfm-metadatabase.csv",
+                )
+                ontology.relationships.append(rel)
+                stats["relationships_added"] += 1
+
+    # 8. Rebuild the synonym index so new terms are immediately resolvable
+    if hasattr(ontology, "_build_synonym_index"):
+        ontology._build_synonym_index()
+
+    return stats
+
+
+def render_csv_ontology_uploader():
+    """Render the CSV ontology-refinement uploader in the Streamlit sidebar.
+
+    Allows researchers to dynamically expand the ferroelectric knowledge graph
+    by uploading a ``pfm-metadatabase.csv`` file.  The file is parsed by
+    ``refine_ontology_from_csv`` and concepts/relationships are injected into
+    the live ontology in ``st.session_state``.
+
+    A per-filename session flag prevents duplicate injection on Streamlit
+    reruns (e.g. when the user moves a slider).
+    """
+    st.sidebar.markdown("---")
+    st.sidebar.header("Ontology Refinement")
+    st.sidebar.caption(
+        "Upload a CSV to dynamically expand the Ferroelectric Knowledge Graph."
+    )
+
+    uploaded_csv = st.sidebar.file_uploader(
+        "PFM Metadata CSV",
+        type=["csv"],
+        help=(
+            "Expected columns: concept_name, concept_type, definition, "
+            "synonyms, hypernyms, hyponyms, target_concept, "
+            "relationship_type, confidence.  "
+            "Non-standard headers are auto-mapped (Node->concept_name, etc.)."
+        ),
+    )
+
+    if uploaded_csv is not None:
+        flag_key = "csv_loaded_" + uploaded_csv.name
+        if not st.session_state.get(flag_key, False):
+            import tempfile
+            import os
+
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix=".csv"
+            ) as tmp_file:
+                tmp_file.write(uploaded_csv.getvalue())
+                tmp_path = tmp_file.name
+
+            try:
+                with st.spinner("Injecting metadata into ontology..."):
+                    ontology = ensure_ontology_populated()
+                    stats = refine_ontology_from_csv(ontology, tmp_path)
+
+                st.sidebar.success(
+                    f"Added {stats['concepts_added']} concepts & "
+                    f"{stats['relationships_added']} edges "
+                    f"({stats['skipped']} skipped)."
+                )
+
+                # Mark as loaded to prevent re-injection on rerun
+                st.session_state[flag_key] = True
+
+                # Force a refresh of the embedding-based resolver if it exists
+                resolver = st.session_state.get("resolver")
+                if resolver is not None and hasattr(
+                    resolver, "_precompute_ontology_embeddings"
+                ):
+                    with st.spinner("Rebuilding embedding index..."):
+                        resolver._precompute_ontology_embeddings()
+
+            except Exception as e:
+                st.sidebar.error(f"CSV injection failed: {e}")
+                with st.sidebar.expander("Traceback"):
+                    st.code(traceback.format_exc())
+            finally:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+        else:
+            st.sidebar.info(
+                f"'{uploaded_csv.name}' already loaded "
+                f"({len(st.session_state.ontology.concepts)} concepts, "
+                f"{len(st.session_state.ontology.relationships)} edges)."
+            )
+
+    # Also provide a "Download template" button
+    st.sidebar.download_button(
+        label="Download CSV template",
+        data=b"concept_name,concept_type,definition,synonyms,hypernyms,hyponyms,target_concept,relationship_type,confidence\n"
+             b"ergodic_relaxor,PHENOMENON,\"A relaxor state with dynamic PNRs\",\"ergodic; ergodic state\",relaxor_behavior,,slim_pe_loop,DRIVES,0.90\n",
+        file_name="pfm-metadatabase_template.csv",
+        mime="text/csv",
+    )
+
+
+# ============================================================================
 # HIERARCHY LABEL BUILDER — enriches flat concept names with ancestor path
 # ============================================================================
 
@@ -12152,7 +12420,6 @@ def render_numerical_model_physics_qa(theme: Optional[Dict[str, Any]] = None) ->
         "Select Model for Physics Q&A:",
         options=list(model_options.keys()),
         index=0,
-        key="physics_qa_model_select",
     )
     backend, model_tag = model_options[selected_display]
 
@@ -14251,8 +14518,7 @@ def render_qdwa_tab(qdwa: QDWAWeightAllocator, query: str, metrics: RunMetricsLo
     chart_options = ["📊 Bar Chart", "🍩 Donut Chart", "🕸️ Radar / Spider",
                      "🔄 Sankey Flow (Simple)", "🌊 Two-Way Sankey (Terms→Cats)",
                      "🎛️ Chord (Radial)", "🔥 Heatmap", "📈 All Charts (Gallery)"]
-    chosen = st.selectbox("Select visualization", chart_options, index=0,
-                          key="qdwa_viz_select")
+    chosen = st.selectbox("Select visualization", chart_options, index=0)
     metrics.start_step(f"QDWA chart: {chosen}")
 
     # Use panel's returned colormap, never the raw widget-backed key.
@@ -14932,8 +15198,7 @@ def render_llm_qa_tab(analysis_data: Dict, ontology: Any):
     with col1:
         query = st.text_input("Enter your research question:", placeholder="e.g., How does the solid-liquid ratio in central layer geometry affect domain length and von Mises stress?")
     with col2:
-        mode = st.selectbox("Engine", ["auto", "openai", "local", "fallback"],
-                           index=0, key="qa_engine_select")
+        mode = st.selectbox("Engine", ["auto", "openai", "local", "fallback"], index=0)
 
     if st.button("🔍 Analyze & Answer", type="primary"):
         if not query.strip():
@@ -15110,7 +15375,6 @@ def render_sidebar() -> None:
             "Color theme:",
             options=list(THEME_PRESETS.keys()),
             index=0,
-            key="theme",
         )
         theme = THEME_PRESETS[st.session_state['theme']]
         st.subheader("🔌 Domain Switching Focus Areas")
@@ -15144,7 +15408,6 @@ def render_sidebar() -> None:
             "Engine:",
             ["PyVis (Interactive)", "Plotly 2D", "Plotly 3D", "Text Summary"],
             index=0,
-            key="viz_backend",
         )
         st.session_state['show_edge_weights'] = st.toggle(
             "Show edge weights", value=False,
@@ -15153,20 +15416,17 @@ def render_sidebar() -> None:
         st.session_state['edge_label_mode'] = st.selectbox(
             "Edge label mode:", ["hover", "threshold", "all"], index=0,
             help="hover=tooltip only, threshold=top 20% edges, all=all edges",
-            key="edge_label_mode",
         )
         st.session_state['cmap_name'] = st.selectbox(
             "Colormap:",
             options=list(SUPPORTED_COLORMAPS.keys()),
             index=0,
-            key="cmap_name",
         )
         st.subheader("⚡ Physics & Layout")
         st.session_state['physics_preset'] = st.selectbox(
             "Physics preset:",
             options=list(PHYSICS_PRESETS.keys()),
             index=0,
-            key="physics_preset",
         )
         preset = PHYSICS_PRESETS[st.session_state['physics_preset']]
         st.session_state['physics_enabled'] = st.checkbox(
@@ -15212,7 +15472,7 @@ def render_sidebar() -> None:
         with col_slider1:
             st.session_state['top_n_graph'] = st.slider(
                 "Max nodes", 10, 500, 200, step=10,
-                disabled=all_graph, key="top_n_graph",
+                disabled=all_graph, key="top_n_graph_slider",
             )
         if all_graph:
             st.session_state['top_n_graph'] = 0
@@ -15222,7 +15482,7 @@ def render_sidebar() -> None:
         with col_slider2:
             st.session_state['top_n_sunburst'] = st.slider(
                 "Max children/category", 10, 100, 40, step=10,
-                disabled=all_sun, key="top_n_sunburst",
+                disabled=all_sun, key="top_n_sunburst_slider",
             )
         if all_sun:
             st.session_state['top_n_sunburst'] = 0
@@ -15232,7 +15492,7 @@ def render_sidebar() -> None:
         with col_slider3:
             st.session_state['top_n_radar'] = st.slider(
                 "Top K for radar", 5, 30, 15,
-                disabled=all_radar, key="top_n_radar",
+                disabled=all_radar, key="top_n_radar_slider",
             )
         if all_radar:
             st.session_state['top_n_radar'] = 0
@@ -15277,7 +15537,6 @@ def render_sidebar() -> None:
         )
         st.session_state['alpha_level'] = st.selectbox(
             "Significance alpha", [0.01, 0.05, 0.10], index=1,
-            key="alpha_level",
         )
 
         st.markdown("---")
@@ -15298,7 +15557,6 @@ def render_sidebar() -> None:
                 "Node label position",
                 ["center", "top", "bottom", "left", "right"],
                 index=0,
-                key="node_label_position",
             )
             st.session_state['node_font_face'] = st.selectbox(
                 "Node font family",
@@ -15310,7 +15568,6 @@ def render_sidebar() -> None:
                     "Times New Roman, serif",
                 ],
                 index=0,
-                key="node_font_face",
             )
             st.slider(
                 "Node legend font size", 8, 20, 13, step=1,
@@ -15346,7 +15603,6 @@ def render_sidebar() -> None:
                 "Edge label position",
                 ["middle", "top", "bottom", "from", "to"],
                 index=0,
-                key="edge_label_position",
             )
         edge_color_value = st.session_state.get('edge_label_color')
         if not edge_color_value or edge_color_value == '':
@@ -15433,10 +15689,10 @@ def render_sidebar() -> None:
                 st.session_state['new_edge_weight'] = 1.0
         with st.expander("Filter by Degree/Frequency"):
             st.session_state['filter_min_degree'] = st.slider(
-                "Min degree", 0, 20, 0, key="filter_min_degree",
+                "Min degree", 0, 20, 0, key="filter_degree_slider",
             )
             st.session_state['filter_min_freq'] = st.slider(
-                "Min frequency", 0, 50, 0, key="filter_min_freq",
+                "Min frequency", 0, 50, 0, key="filter_freq_slider",
             )
         if (
             st.session_state.get('analysis_data')
@@ -15495,7 +15751,7 @@ def render_sidebar() -> None:
                 "YlOrRd", "PuBuGn", "GnBu", "YlGnBu",
             ],
             index=0,
-            key="sunburst_cmap",
+            key="sunburst_cmap_select",
         )
         st.session_state['sunburst_font_family'] = st.selectbox(
             "Sunburst font family",
@@ -15507,43 +15763,43 @@ def render_sidebar() -> None:
                 "Times New Roman, serif",
             ],
             index=0,
-            key="sunburst_font_family",
+            key="sunburst_font_family_select",
         )
         col_labels, col_values = st.columns(2)
         with col_labels:
             st.session_state['sunburst_show_labels'] = st.checkbox(
                 "Show symbols", value=True,
-                key="sunburst_show_labels",
+                key="sunburst_show_labels_chk",
             )
         with col_values:
             st.session_state['sunburst_show_values'] = st.checkbox(
                 "Show values", value=False,
-                key="sunburst_show_values",
+                key="sunburst_show_values_chk",
             )
         st.session_state['sunburst_hover_info'] = st.selectbox(
             "Hover information:",
             options=["all", "minimal", "none"],
             index=0,
-            key="sunburst_hover_info",
+            key="sunburst_hover_select",
         )
         st.session_state['sunburst_branchvalues'] = st.selectbox(
             "Branch values mode:", ["total", "remainder"], index=0,
-            key="sunburst_branchvalues",
+            key="sunburst_branch_mode",
         )
         col_w, col_h = st.columns(2)
         with col_w:
             st.session_state['sunburst_width'] = st.slider(
                 "Chart width (px)", 600, 1400, 900, step=50,
-                key="sunburst_width",
+                key="sunburst_width_slider",
             )
         with col_h:
             st.session_state['sunburst_height'] = st.slider(
                 "Chart height (px)", 500, 1200, 700, step=50,
-                key="sunburst_height",
+                key="sunburst_height_slider",
             )
         st.session_state['sunburst_label_size'] = st.slider(
             "Symbol font size", 8, 30, 20, step=1,
-            key="sunburst_label_size",
+            key="sunburst_label_size_slider",
         )
         st.slider(
             "Sunburst legend font size", 8, 20, 12, step=1,
@@ -15551,7 +15807,7 @@ def render_sidebar() -> None:
         )
         st.session_state['sunburst_show_legend'] = st.checkbox(
             "Show symbol legend", value=True,
-            key="sunburst_show_legend",
+            key="sunburst_show_legend_chk",
         )
         if (
             st.session_state.get('analysis_data')
@@ -15562,7 +15818,7 @@ def render_sidebar() -> None:
             ))
             st.session_state['sunburst_categories'] = st.multiselect(
                 "Filter categories:", options=all_cats,
-                default=all_cats, key="sunburst_categories",
+                default=all_cats, key="sunburst_cat_filter",
             )
         else:
             st.info("Build graph first to filter categories.")
@@ -15605,6 +15861,11 @@ def render_sidebar() -> None:
         render_llm_query_panel(ontology, expander, full_graph)
         render_mutation_controls(expander)
         render_query_history()
+
+    # --- CSV Ontology Refinement Uploader ---
+    # Allows researchers to dynamically expand the knowledge graph by
+    # uploading a pfm-metadatabase.csv file.
+    render_csv_ontology_uploader()
 
 
 # ============================================================================
@@ -16815,8 +17076,7 @@ def render_ferroelectric_physics_demo_tab():
     with col1:
         st.markdown("### Parameters")
         E_amp = st.slider("Applied Field (MV/m)", 1.0, 100.0, 5.0)
-        grid_size = st.selectbox("Grid Size", [16, 24, 32], index=1,
-                                 key="demo_grid_size")
+        grid_size = st.selectbox("Grid Size", [16, 24, 32], index=1)
         n_steps = st.slider("Steps per Cycle", 50, 300, 100)
 
     with col2:
@@ -16868,12 +17128,18 @@ def render_ferroelectric_physics_demo_tab():
 # ============================================================================
 def fe_main():
     """Main entry point for the Pb-Free Ferroelectric Dashboard.
+
     This function wraps the battery code's main() but replaces the
     ferroelectric-specific tabs with ferroelectric equivalents.
     """
     init_widget_defaults()
+
     st.sidebar.title("Pb-Free Ferroelectric Dashboard")
     st.sidebar.markdown("---")
+
+    # The main app structure is inherited from the battery code's main()
+    # function above; the domain-specific content has been substituted
+    # throughout via the transformation script.
 
     # Call the original main() which now operates on ferroelectric concepts
     try:
@@ -16885,10 +17151,8 @@ def fe_main():
 
     # Add the ferroelectric physics demo tab
     st.markdown("---")
-    render_ferroelectric_physics_demo_tab()  # FIXED TYPO (added 'r')
+    render_feroelectric_physics_demo_tab()
 
-# DEFINE THE FLAG HERE to prevent NameError
-_STREAMLIT = True
 
 if __name__ == "__main__":
     if _STREAMLIT:
@@ -16897,4 +17161,4 @@ if __name__ == "__main__":
         print("=" * 60)
         print("Pb-Free Ferroelectric Solver -- Terminal Mode")
         print("=" * 60)
-        run_ferroelectric_demo(verbose=True)  # FIXED TYPO (added 'r')
+        run_feroelectric_demo(verbose=True)
