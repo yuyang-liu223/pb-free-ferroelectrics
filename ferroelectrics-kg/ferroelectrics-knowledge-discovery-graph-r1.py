@@ -12420,6 +12420,7 @@ def render_numerical_model_physics_qa(theme: Optional[Dict[str, Any]] = None) ->
         "Select Model for Physics Q&A:",
         options=list(model_options.keys()),
         index=0,
+        key="moe_model_select",  # ✅ ADDED to prevent DuplicateWidgetID
     )
     backend, model_tag = model_options[selected_display]
 
@@ -14518,7 +14519,7 @@ def render_qdwa_tab(qdwa: QDWAWeightAllocator, query: str, metrics: RunMetricsLo
     chart_options = ["📊 Bar Chart", "🍩 Donut Chart", "🕸️ Radar / Spider",
                      "🔄 Sankey Flow (Simple)", "🌊 Two-Way Sankey (Terms→Cats)",
                      "🎛️ Chord (Radial)", "🔥 Heatmap", "📈 All Charts (Gallery)"]
-    chosen = st.selectbox("Select visualization", chart_options, index=0)
+    chosen = st.selectbox("Select visualization", chart_options, index=0, key="qdwa_chart_select")  # ✅ ADDED to prevent DuplicateWidgetID
     metrics.start_step(f"QDWA chart: {chosen}")
 
     # Use panel's returned colormap, never the raw widget-backed key.
@@ -15198,7 +15199,7 @@ def render_llm_qa_tab(analysis_data: Dict, ontology: Any):
     with col1:
         query = st.text_input("Enter your research question:", placeholder="e.g., How does the solid-liquid ratio in central layer geometry affect domain length and von Mises stress?")
     with col2:
-        mode = st.selectbox("Engine", ["auto", "openai", "local", "fallback"], index=0)
+        mode = st.selectbox("Engine", ["auto", "openai", "local", "fallback"], index=0, key="llm_qa_engine_select")  # ✅ ADDED to prevent DuplicateWidgetID
 
     if st.button("🔍 Analyze & Answer", type="primary"):
         if not query.strip():
@@ -15375,6 +15376,7 @@ def render_sidebar() -> None:
             "Color theme:",
             options=list(THEME_PRESETS.keys()),
             index=0,
+            key="theme_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
         theme = THEME_PRESETS[st.session_state['theme']]
         st.subheader("🔌 Domain Switching Focus Areas")
@@ -15408,6 +15410,7 @@ def render_sidebar() -> None:
             "Engine:",
             ["PyVis (Interactive)", "Plotly 2D", "Plotly 3D", "Text Summary"],
             index=0,
+            key="viz_backend_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
         st.session_state['show_edge_weights'] = st.toggle(
             "Show edge weights", value=False,
@@ -15416,17 +15419,20 @@ def render_sidebar() -> None:
         st.session_state['edge_label_mode'] = st.selectbox(
             "Edge label mode:", ["hover", "threshold", "all"], index=0,
             help="hover=tooltip only, threshold=top 20% edges, all=all edges",
+            key="edge_label_mode_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
         st.session_state['cmap_name'] = st.selectbox(
             "Colormap:",
             options=list(SUPPORTED_COLORMAPS.keys()),
             index=0,
+            key="cmap_name_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
         st.subheader("⚡ Physics & Layout")
         st.session_state['physics_preset'] = st.selectbox(
             "Physics preset:",
             options=list(PHYSICS_PRESETS.keys()),
             index=0,
+            key="physics_preset_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
         preset = PHYSICS_PRESETS[st.session_state['physics_preset']]
         st.session_state['physics_enabled'] = st.checkbox(
@@ -15537,6 +15543,7 @@ def render_sidebar() -> None:
         )
         st.session_state['alpha_level'] = st.selectbox(
             "Significance alpha", [0.01, 0.05, 0.10], index=1,
+            key="alpha_level_select",  # ✅ ADDED to prevent DuplicateWidgetID
         )
 
         st.markdown("---")
@@ -15557,6 +15564,7 @@ def render_sidebar() -> None:
                 "Node label position",
                 ["center", "top", "bottom", "left", "right"],
                 index=0,
+                key="node_label_position_select",  # ✅ ADDED to prevent DuplicateWidgetID
             )
             st.session_state['node_font_face'] = st.selectbox(
                 "Node font family",
@@ -15568,6 +15576,7 @@ def render_sidebar() -> None:
                     "Times New Roman, serif",
                 ],
                 index=0,
+                key="node_font_face_select",  # ✅ ADDED to prevent DuplicateWidgetID
             )
             st.slider(
                 "Node legend font size", 8, 20, 13, step=1,
@@ -15603,6 +15612,7 @@ def render_sidebar() -> None:
                 "Edge label position",
                 ["middle", "top", "bottom", "from", "to"],
                 index=0,
+                key="edge_label_position_select",  # ✅ ADDED to prevent DuplicateWidgetID
             )
         edge_color_value = st.session_state.get('edge_label_color')
         if not edge_color_value or edge_color_value == '':
