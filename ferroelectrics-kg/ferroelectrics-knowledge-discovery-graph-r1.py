@@ -15373,15 +15373,15 @@ def render_sidebar() -> None:
         st.header("⚙️ Configuration v6.1 + QDWA")
         st.subheader("🎨 Theme")
         def _sync_theme():
-            st.session_state['theme'] = st.session_state['theme_select']
+            st.session_state['theme'] = st.session_state['sb_theme_select']
         st.selectbox(
             "Color theme:",
             options=list(THEME_PRESETS.keys()),
             index=0,
-            key="theme_select",
+            key="sb_theme_select",
             on_change=_sync_theme,
         )
-        st.session_state['theme'] = st.session_state['theme_select']
+        st.session_state['theme'] = st.session_state['sb_theme_select']
         theme = THEME_PRESETS[st.session_state['theme']]
         st.subheader("🔌 Domain Switching Focus Areas")
         st.markdown(r"- **Microstructure:** GB fraction, layering, stripes, central layers, domain size")
@@ -15411,49 +15411,49 @@ def render_sidebar() -> None:
         )
         st.subheader("📊 Visualization")
         def _sync_viz_backend():
-            st.session_state['viz_backend'] = st.session_state['viz_backend_select']
+            st.session_state['viz_backend'] = st.session_state['sb_viz_backend_select']
         st.selectbox(
             "Engine:",
             ["PyVis (Interactive)", "Plotly 2D", "Plotly 3D", "Text Summary"],
             index=0,
-            key="viz_backend_select",
+            key="sb_viz_backend_select",
             on_change=_sync_viz_backend,
         )
-        st.session_state['viz_backend'] = st.session_state['viz_backend_select']
+        st.session_state['viz_backend'] = st.session_state['sb_viz_backend_select']
         st.session_state['show_edge_weights'] = st.toggle(
             "Show edge weights", value=False,
             help="Display numerical weight labels on graph edges.",
         )
         def _sync_edge_label_mode():
-            st.session_state['edge_label_mode'] = st.session_state['edge_label_mode_select']
+            st.session_state['edge_label_mode'] = st.session_state['sb_edge_label_mode_select']
         st.selectbox(
             "Edge label mode:", ["hover", "threshold", "all"], index=0,
             help="hover=tooltip only, threshold=top 20% edges, all=all edges",
-            key="edge_label_mode_select",
+            key="sb_edge_label_mode_select",
             on_change=_sync_edge_label_mode,
         )
-        st.session_state['edge_label_mode'] = st.session_state['edge_label_mode_select']
+        st.session_state['edge_label_mode'] = st.session_state['sb_edge_label_mode_select']
         def _sync_cmap_name():
-            st.session_state['cmap_name'] = st.session_state['cmap_name_select']
+            st.session_state['cmap_name'] = st.session_state['sb_cmap_name_select']
         st.selectbox(
             "Colormap:",
             options=list(SUPPORTED_COLORMAPS.keys()),
             index=0,
-            key="cmap_name_select",
+            key="sb_cmap_name_select",
             on_change=_sync_cmap_name,
         )
-        st.session_state['cmap_name'] = st.session_state['cmap_name_select']
+        st.session_state['cmap_name'] = st.session_state['sb_cmap_name_select']
         st.subheader("⚡ Physics & Layout")
         def _sync_physics_preset():
-            st.session_state['physics_preset'] = st.session_state['physics_preset_select']
+            st.session_state['physics_preset'] = st.session_state['sb_physics_preset_select']
         st.selectbox(
             "Physics preset:",
             options=list(PHYSICS_PRESETS.keys()),
             index=0,
-            key="physics_preset_select",
+            key="sb_physics_preset_select",
             on_change=_sync_physics_preset,
         )
-        st.session_state['physics_preset'] = st.session_state['physics_preset_select']
+        st.session_state['physics_preset'] = st.session_state['sb_physics_preset_select']
         preset = PHYSICS_PRESETS[st.session_state['physics_preset']]
         st.session_state['physics_enabled'] = st.checkbox(
             "Enable physics", value=(preset["gravity"] != 0),
@@ -15562,13 +15562,13 @@ def render_sidebar() -> None:
             "Bootstrap samples", 100, 2000, 500, step=100,
         )
         def _sync_alpha_level():
-            st.session_state['alpha_level'] = st.session_state['alpha_level_select']
+            st.session_state['alpha_level'] = st.session_state['sb_alpha_level_select']
         st.selectbox(
             "Significance alpha", [0.01, 0.05, 0.10], index=1,
-            key="alpha_level_select",
+            key="sb_alpha_level_select",
             on_change=_sync_alpha_level,
         )
-        st.session_state['alpha_level'] = st.session_state['alpha_level_select']
+        st.session_state['alpha_level'] = st.session_state['sb_alpha_level_select']
 
         st.markdown("---")
         st.subheader("🎨 Visualization Customization")
@@ -15585,17 +15585,17 @@ def render_sidebar() -> None:
                 "Node label font size", 8, 24, 12, step=1,
             )
             def _sync_node_label_position():
-                st.session_state['node_label_position'] = st.session_state['node_label_position_select']
+                st.session_state['node_label_position'] = st.session_state['sb_node_label_position_select']
             st.selectbox(
                 "Node label position",
                 ["center", "top", "bottom", "left", "right"],
                 index=0,
-                key="node_label_position_select",
+                key="sb_node_label_position_select",
                 on_change=_sync_node_label_position,
             )
-            st.session_state['node_label_position'] = st.session_state['node_label_position_select']
+            st.session_state['node_label_position'] = st.session_state['sb_node_label_position_select']
             def _sync_node_font_face():
-                st.session_state['node_font_face'] = st.session_state['node_font_face_select']
+                st.session_state['node_font_face'] = st.session_state['sb_node_font_face_select']
             st.selectbox(
                 "Node font family",
                 [
@@ -15606,10 +15606,10 @@ def render_sidebar() -> None:
                     "Times New Roman, serif",
                 ],
                 index=0,
-                key="node_font_face_select",
+                key="sb_node_font_face_select",
                 on_change=_sync_node_font_face,
             )
-            st.session_state['node_font_face'] = st.session_state['node_font_face_select']
+            st.session_state['node_font_face'] = st.session_state['sb_node_font_face_select']
             st.slider(
                 "Node legend font size", 8, 20, 13, step=1,
                 key="node_legend_font_size",
@@ -15641,15 +15641,15 @@ def render_sidebar() -> None:
                 "Edge label color", value="#000000",
             )
             def _sync_edge_label_position():
-                st.session_state['edge_label_position'] = st.session_state['edge_label_position_select']
+                st.session_state['edge_label_position'] = st.session_state['sb_edge_label_position_select']
             st.selectbox(
                 "Edge label position",
                 ["middle", "top", "bottom", "from", "to"],
                 index=0,
-                key="edge_label_position_select",
+                key="sb_edge_label_position_select",
                 on_change=_sync_edge_label_position,
             )
-            st.session_state['edge_label_position'] = st.session_state['edge_label_position_select']
+            st.session_state['edge_label_position'] = st.session_state['sb_edge_label_position_select']
         edge_color_value = st.session_state.get('edge_label_color')
         if not edge_color_value or edge_color_value == '':
             edge_color_value = '#000000'
