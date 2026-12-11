@@ -15110,7 +15110,7 @@ def render_sidebar() -> None:
             "Color theme:",
             options=list(THEME_PRESETS.keys()),
             index=0,
-            key="sidebar_theme",
+            key="theme",
         )
         theme = THEME_PRESETS[st.session_state['theme']]
         st.subheader("🔌 Domain Switching Focus Areas")
@@ -15144,7 +15144,7 @@ def render_sidebar() -> None:
             "Engine:",
             ["PyVis (Interactive)", "Plotly 2D", "Plotly 3D", "Text Summary"],
             index=0,
-            key="sidebar_viz_backend",
+            key="viz_backend",
         )
         st.session_state['show_edge_weights'] = st.toggle(
             "Show edge weights", value=False,
@@ -15153,20 +15153,20 @@ def render_sidebar() -> None:
         st.session_state['edge_label_mode'] = st.selectbox(
             "Edge label mode:", ["hover", "threshold", "all"], index=0,
             help="hover=tooltip only, threshold=top 20% edges, all=all edges",
-            key="sidebar_edge_label_mode",
+            key="edge_label_mode",
         )
         st.session_state['cmap_name'] = st.selectbox(
             "Colormap:",
             options=list(SUPPORTED_COLORMAPS.keys()),
             index=0,
-            key="sidebar_cmap_name",
+            key="cmap_name",
         )
         st.subheader("⚡ Physics & Layout")
         st.session_state['physics_preset'] = st.selectbox(
             "Physics preset:",
             options=list(PHYSICS_PRESETS.keys()),
             index=0,
-            key="sidebar_physics_preset",
+            key="physics_preset",
         )
         preset = PHYSICS_PRESETS[st.session_state['physics_preset']]
         st.session_state['physics_enabled'] = st.checkbox(
@@ -15212,7 +15212,7 @@ def render_sidebar() -> None:
         with col_slider1:
             st.session_state['top_n_graph'] = st.slider(
                 "Max nodes", 10, 500, 200, step=10,
-                disabled=all_graph, key="top_n_graph_slider",
+                disabled=all_graph, key="top_n_graph",
             )
         if all_graph:
             st.session_state['top_n_graph'] = 0
@@ -15222,7 +15222,7 @@ def render_sidebar() -> None:
         with col_slider2:
             st.session_state['top_n_sunburst'] = st.slider(
                 "Max children/category", 10, 100, 40, step=10,
-                disabled=all_sun, key="top_n_sunburst_slider",
+                disabled=all_sun, key="top_n_sunburst",
             )
         if all_sun:
             st.session_state['top_n_sunburst'] = 0
@@ -15232,7 +15232,7 @@ def render_sidebar() -> None:
         with col_slider3:
             st.session_state['top_n_radar'] = st.slider(
                 "Top K for radar", 5, 30, 15,
-                disabled=all_radar, key="top_n_radar_slider",
+                disabled=all_radar, key="top_n_radar",
             )
         if all_radar:
             st.session_state['top_n_radar'] = 0
@@ -15277,7 +15277,7 @@ def render_sidebar() -> None:
         )
         st.session_state['alpha_level'] = st.selectbox(
             "Significance alpha", [0.01, 0.05, 0.10], index=1,
-            key="sidebar_alpha_level",
+            key="alpha_level",
         )
 
         st.markdown("---")
@@ -15298,7 +15298,7 @@ def render_sidebar() -> None:
                 "Node label position",
                 ["center", "top", "bottom", "left", "right"],
                 index=0,
-                key="sidebar_node_label_position",
+                key="node_label_position",
             )
             st.session_state['node_font_face'] = st.selectbox(
                 "Node font family",
@@ -15310,7 +15310,7 @@ def render_sidebar() -> None:
                     "Times New Roman, serif",
                 ],
                 index=0,
-                key="sidebar_node_font_face",
+                key="node_font_face",
             )
             st.slider(
                 "Node legend font size", 8, 20, 13, step=1,
@@ -15346,7 +15346,7 @@ def render_sidebar() -> None:
                 "Edge label position",
                 ["middle", "top", "bottom", "from", "to"],
                 index=0,
-                key="sidebar_edge_label_position",
+                key="edge_label_position",
             )
         edge_color_value = st.session_state.get('edge_label_color')
         if not edge_color_value or edge_color_value == '':
@@ -15433,10 +15433,10 @@ def render_sidebar() -> None:
                 st.session_state['new_edge_weight'] = 1.0
         with st.expander("Filter by Degree/Frequency"):
             st.session_state['filter_min_degree'] = st.slider(
-                "Min degree", 0, 20, 0, key="filter_degree_slider",
+                "Min degree", 0, 20, 0, key="filter_min_degree",
             )
             st.session_state['filter_min_freq'] = st.slider(
-                "Min frequency", 0, 50, 0, key="filter_freq_slider",
+                "Min frequency", 0, 50, 0, key="filter_min_freq",
             )
         if (
             st.session_state.get('analysis_data')
@@ -15495,7 +15495,7 @@ def render_sidebar() -> None:
                 "YlOrRd", "PuBuGn", "GnBu", "YlGnBu",
             ],
             index=0,
-            key="sunburst_cmap_select",
+            key="sunburst_cmap",
         )
         st.session_state['sunburst_font_family'] = st.selectbox(
             "Sunburst font family",
@@ -15507,43 +15507,43 @@ def render_sidebar() -> None:
                 "Times New Roman, serif",
             ],
             index=0,
-            key="sunburst_font_family_select",
+            key="sunburst_font_family",
         )
         col_labels, col_values = st.columns(2)
         with col_labels:
             st.session_state['sunburst_show_labels'] = st.checkbox(
                 "Show symbols", value=True,
-                key="sunburst_show_labels_chk",
+                key="sunburst_show_labels",
             )
         with col_values:
             st.session_state['sunburst_show_values'] = st.checkbox(
                 "Show values", value=False,
-                key="sunburst_show_values_chk",
+                key="sunburst_show_values",
             )
         st.session_state['sunburst_hover_info'] = st.selectbox(
             "Hover information:",
             options=["all", "minimal", "none"],
             index=0,
-            key="sunburst_hover_select",
+            key="sunburst_hover_info",
         )
         st.session_state['sunburst_branchvalues'] = st.selectbox(
             "Branch values mode:", ["total", "remainder"], index=0,
-            key="sunburst_branch_mode",
+            key="sunburst_branchvalues",
         )
         col_w, col_h = st.columns(2)
         with col_w:
             st.session_state['sunburst_width'] = st.slider(
                 "Chart width (px)", 600, 1400, 900, step=50,
-                key="sunburst_width_slider",
+                key="sunburst_width",
             )
         with col_h:
             st.session_state['sunburst_height'] = st.slider(
                 "Chart height (px)", 500, 1200, 700, step=50,
-                key="sunburst_height_slider",
+                key="sunburst_height",
             )
         st.session_state['sunburst_label_size'] = st.slider(
             "Symbol font size", 8, 30, 20, step=1,
-            key="sunburst_label_size_slider",
+            key="sunburst_label_size",
         )
         st.slider(
             "Sunburst legend font size", 8, 20, 12, step=1,
@@ -15551,7 +15551,7 @@ def render_sidebar() -> None:
         )
         st.session_state['sunburst_show_legend'] = st.checkbox(
             "Show symbol legend", value=True,
-            key="sunburst_show_legend_chk",
+            key="sunburst_show_legend",
         )
         if (
             st.session_state.get('analysis_data')
@@ -15562,7 +15562,7 @@ def render_sidebar() -> None:
             ))
             st.session_state['sunburst_categories'] = st.multiselect(
                 "Filter categories:", options=all_cats,
-                default=all_cats, key="sunburst_cat_filter",
+                default=all_cats, key="sunburst_categories",
             )
         else:
             st.info("Build graph first to filter categories.")
