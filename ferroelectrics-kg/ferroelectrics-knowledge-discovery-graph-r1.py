@@ -17128,19 +17128,13 @@ def render_ferroelectric_physics_demo_tab():
 # ============================================================================
 def fe_main():
     """Main entry point for the Pb-Free Ferroelectric Dashboard.
-
     This function wraps the battery code's main() but replaces the
     ferroelectric-specific tabs with ferroelectric equivalents.
     """
     init_widget_defaults()
-
     st.sidebar.title("Pb-Free Ferroelectric Dashboard")
     st.sidebar.markdown("---")
-
-    # The main app structure is inherited from the battery code's main()
-    # function above; the domain-specific content has been substituted
-    # throughout via the transformation script.
-
+    
     # Call the original main() which now operates on ferroelectric concepts
     try:
         main()
@@ -17151,8 +17145,10 @@ def fe_main():
 
     # Add the ferroelectric physics demo tab
     st.markdown("---")
-    render_feroelectric_physics_demo_tab()
+    render_ferroelectric_physics_demo_tab()  # ✅ FIXED TYPO (added 'r')
 
+# ✅ DEFINE THE FLAG HERE to prevent NameError
+_STREAMLIT = True 
 
 if __name__ == "__main__":
     if _STREAMLIT:
@@ -17161,4 +17157,4 @@ if __name__ == "__main__":
         print("=" * 60)
         print("Pb-Free Ferroelectric Solver -- Terminal Mode")
         print("=" * 60)
-        run_feroelectric_demo(verbose=True)
+        run_ferroelectric_demo(verbose=True)  # ✅ FIXED TYPO (added 'r')
