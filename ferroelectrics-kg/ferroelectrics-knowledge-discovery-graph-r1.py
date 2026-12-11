@@ -15368,10 +15368,19 @@ class QueryDrivenVisualizer:
 # ============================================================================
 # SIDEBAR RENDERING
 # ============================================================================
-# Module-level guard: reset on every Streamlit script rerun so render_sidebar()
-# can execute at most once per script run, even if main() is called multiple
-# times (e.g. by a wrapper like fe_main that also calls main()).
+# Module-level guards: reset on every Streamlit script rerun so the guarded
+# functions can execute at most once per script run, even if main() is called
+# multiple times (e.g. by a wrapper like fe_main that also calls main(), or
+# when multiple `if __name__ == "__main__":` blocks are present).
+#
+# _SIDEBAR_RENDERED  -> guards render_sidebar()
+# _MAIN_RENDERED     -> guards main() itself, so ALL keyed widgets inside
+#                       main() (data_loading_source_files, data_loading_text_columns,
+#                       buttons, tab widgets, etc.) register exactly once per run.
+#                       This is the direct analog of the sidebar guard and is the
+#                       fix for the "duplicate-widget-key" StreamlitAPIException.
 _SIDEBAR_RENDERED = False
+_MAIN_RENDERED = False
 
 # Unique widget keys for the sidebar (application-specific to avoid collisions
 # with any stale duplicates from earlier patch rounds).
@@ -15952,6 +15961,27 @@ def render_sidebar() -> None:
 # MAIN
 # ============================================================================
 def main() -> None:
+    # --- v6.3.6 FIX: duplicate-widget-key guard ---
+    # Streamlit raises StreamlitAPIException when two widgets with the same
+    # key are created in a single script run.  This happens here because the
+    # file contains two `if __name__ == "__main__":` blocks — one calls
+    # main() directly (line ~16571) and another calls fe_main() which in
+    # turn calls main() again (line ~17242).  The result is that every
+    # keyed widget inside main() (data_loading_source_files,
+    # data_loading_text_columns, buttons, tab widgets, ...) is registered
+    # twice and Streamlit rejects the second registration.
+    #
+    # The fix mirrors the existing _SIDEBAR_RENDERED pattern: a module-level
+    # flag that is reset to False on every Streamlit rerun (because
+    # module-level code re-executes top-to-bottom each run) but prevents the
+    # *second* call to main() within the same run from re-rendering any
+    # widgets.  The first call runs the full body; the second call returns
+    # immediately, leaving the already-rendered DOM untouched.
+    global _MAIN_RENDERED
+    if _MAIN_RENDERED:
+        return
+    _MAIN_RENDERED = True
+
     st.title("🔌 Pb-Free Ferroelectric Domain Switching & Energy Storage Concept Graph v6.3 + QDWA + Numerical Models")
     st.caption(
         "Multi-level reasoning concept graph for Pb-free ferroelectric domain switching | "
