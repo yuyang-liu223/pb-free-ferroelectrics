@@ -458,7 +458,7 @@ def render_metrics_dashboard(metrics: RunMetricsLogger) -> None:
         st.code(PerformanceMonitor.get_report() or "No timing data.", language="text")
 
     st.markdown("### 📥 Save log")
-    if st.button("💾 Write metrics log to disk"):
+    if st.button("💾 Write metrics log to disk", key="auto_button_L461"):
         path = metrics.save_log()
         st.success(f"Log saved to `{path}`")
     json_str = json.dumps(
@@ -2246,7 +2246,7 @@ def render_csv_ontology_uploader():
             "relationship_type, confidence.  "
             "Non-standard headers are auto-mapped (Node->concept_name, etc.)."
         ),
-    )
+     key="auto_file_uploader_L2240")
 
     if uploaded_csv is not None:
         flag_key = "csv_loaded_" + uploaded_csv.name
@@ -6535,7 +6535,7 @@ def render_microtransformer_kg_rag_tab(analysis_data: Dict, ontology: Ferroelect
             on_click=_reset_mt_chart_defaults,
         )
 
-    if st.button("⚡ Run LatentMoE Inference on Path", type="primary"):
+    if st.button("⚡ Run LatentMoE Inference on Path", type="primary", key="auto_button_L6538"):
         if not selected_src or not selected_tgt:
             st.warning("Please select both source and target.")
         elif selected_src == selected_tgt:
@@ -6647,7 +6647,7 @@ def render_microtransformer_kg_rag_tab(analysis_data: Dict, ontology: Ferroelect
 
         # --- Sankey / Chord ---
         st.markdown("#### 🌊 Token-to-Expert Routing Flow")
-        chart_type = st.radio("Flow chart type:", ["Sankey", "Chord"], index=0, horizontal=True)
+        chart_type = st.radio("Flow chart type:", ["Sankey", "Chord"], index=0, horizontal=True, key="auto_radio_L6650")
 
         if chart_type == "Sankey":
             sanky_tokens = [f"Token: {t}" for t in token_labels]
@@ -7003,16 +7003,16 @@ def render_batch_processing_controls() -> None:
         if st.button(
             "▶️ Next batch", width="stretch",
             disabled=bool(bs and bs.get("done")),
-        ):
+         key="auto_button_L7003"):
             st.session_state["batch_trigger"] = "next"
     with col_all:
         if st.button(
             "⏩ All remaining", width="stretch",
             disabled=bool(bs and bs.get("done")),
-        ):
+         key="auto_button_L7009"):
             st.session_state["batch_trigger"] = "all"
     if bs:
-        if st.button("🗑️ Reset batch state", width="stretch"):
+        if st.button("🗑️ Reset batch state", width="stretch", key="auto_button_L7015"):
             reset_batch_state(clear_analysis=True)
             st.success("Batch state cleared!")
             st.rerun()
@@ -11341,7 +11341,7 @@ def render_ferroelectric_compositions_physics_tab(theme: Optional[Dict[str, Any]
             "them into the similarity matrices so a better VLM produces "
             "measurably different scores."
         ),
-    )
+     key="auto_checkbox_L11333")
     if use_vlm:
         # v6.3.9: Build the physics dict via `merge_vlm_with_defaults`,
         # which overlays VLM observations on top of the hardcoded
@@ -13496,20 +13496,20 @@ def render_comprehensive_qa_tab(theme: Optional[Dict[str, Any]] = None) -> None:
         use_physics = st.checkbox(
             "✅ Numerical Models Physics (A–F)", value=True,
             help="Hardcoded PFM results (Length, Area, Stress)."
-        )
+        , key="auto_checkbox_L13496")
         use_qdwa = st.checkbox(
             "✅ QDWA Weight Allocation", value=False,
             help="Category focus weights (Mechanics vs Geometry)."
-        )
+        , key="auto_checkbox_L13500")
     with col2:
         use_graph = st.checkbox(
             "✅ Concept Graph & Ontology", value=False,
             help="Causal chains and concept priorities."
-        )
+        , key="auto_checkbox_L13505")
         use_vlm = st.checkbox(
             "✅ VLM / Raw Data (Images/Text)", value=False,
             help="Includes LaTeX context and VLM figure descriptions."
-        )
+        , key="auto_checkbox_L13509")
 
     # --- 2. Query Input ---
     st.subheader("2. User Query")
@@ -15197,11 +15197,11 @@ def render_llm_qa_tab(analysis_data: Dict, ontology: Any):
 
     col1, col2 = st.columns([3, 1])
     with col1:
-        query = st.text_input("Enter your research question:", placeholder="e.g., How does the solid-liquid ratio in central layer geometry affect domain length and von Mises stress?")
+        query = st.text_input("Enter your research question:", placeholder="e.g., How does the solid-liquid ratio in central layer geometry affect domain length and von Mises stress?", key="auto_text_input_L15200")
     with col2:
         mode = st.selectbox("Engine", ["auto", "openai", "local", "fallback"], index=0, key="llm_qa_engine_select")  # ✅ ADDED to prevent DuplicateWidgetID
 
-    if st.button("🔍 Analyze & Answer", type="primary"):
+    if st.button("🔍 Analyze & Answer", type="primary", key="auto_button_L15204"):
         if not query.strip():
             st.warning("Please enter a query.")
             return
@@ -15432,23 +15432,23 @@ def render_sidebar() -> None:
         st.session_state['use_ontology'] = st.checkbox(
             "Use ontology-based resolution", value=True,
             help="Maps synonyms like 'eta', 'phi', 'BNT-BT' to canonical concepts",
-        )
+         key="auto_checkbox_L15432")
         st.session_state['use_embedding_resolution'] = st.checkbox(
             "Use embedding-based semantic equivalence", value=True,
             help="Detects semantic similarity >0.85 even for unseen variants",
-        )
+         key="auto_checkbox_L15436")
         st.session_state['use_relationship_extraction'] = st.checkbox(
             "Extract cause-effect relationships", value=True,
             help="Identifies causal links between domain-growth parameters and output metrics",
-        )
+         key="auto_checkbox_L15440")
         st.session_state['use_inference'] = st.checkbox(
             "Enable reasoning-based edge inference", value=True,
             help="Infers method→property chains even when not co-occurring",
-        )
+         key="auto_checkbox_L15444")
         st.session_state['context_window'] = st.slider(
             "Context window (chars)", 20, 200, 50,
             help="Window size for context-based disambiguation",
-        )
+         key="auto_slider_L15448")
         st.subheader("📊 Visualization")
         def _sync_viz_backend():
             st.session_state['viz_backend'] = st.session_state[_SB_VIZ_BACKEND_KEY]
@@ -15494,29 +15494,29 @@ def render_sidebar() -> None:
         preset = PHYSICS_PRESETS[st.session_state['physics_preset']]
         st.session_state['physics_enabled'] = st.checkbox(
             "Enable physics", value=(preset["gravity"] != 0),
-        )
+         key="auto_checkbox_L15495")
         with st.expander("Advanced Physics Overrides"):
             st.session_state['adv_damping'] = st.slider(
                 "Damping", 0.05, 0.95, preset["damping"], step=0.05,
-            )
+             key="auto_slider_L15499")
             st.session_state['adv_gravity'] = st.slider(
                 "Repulsion", -8000, -500, preset["gravity"], step=100,
-            )
+             key="auto_slider_L15502")
             st.session_state['adv_spring_length'] = st.slider(
                 "Spring length", 40, 300, preset["spring_length"], step=10,
-            )
+             key="auto_slider_L15505")
             st.session_state['adv_spring_strength'] = st.slider(
                 "Spring strength", 0.01, 0.20,
                 preset["spring_strength"], step=0.01,
-            )
+             key="auto_slider_L15508")
             st.session_state['adv_central_gravity'] = st.slider(
                 "Central gravity", 0.0, 0.5,
                 preset["central_gravity"], step=0.05,
-            )
+             key="auto_slider_L15512")
             st.session_state['adv_stabilization'] = st.slider(
                 "Stabilization iter", 0, 5000,
                 preset["stabilization"], step=250,
-            )
+             key="auto_slider_L15516")
         base_preset = PHYSICS_PRESETS[
             st.session_state['physics_preset']
         ].copy()
@@ -15562,22 +15562,22 @@ def render_sidebar() -> None:
         st.subheader("🔧 Graph Parameters")
         st.session_state['min_freq'] = st.slider(
             "Min concept frequency", 1, 20, 1,
-        )
+         key="auto_slider_L15563")
         st.session_state['min_words'] = st.slider(
             "Min words per concept", 2, 5, 2,
-        )
+         key="auto_slider_L15566")
         st.session_state['sim_threshold'] = st.slider(
             "Semantic threshold", 0.6, 0.95, 0.85, step=0.05,
-        )
+         key="auto_slider_L15569")
         st.session_state['cooc_weight'] = st.slider(
             "Co-occurrence weight", 0.5, 1.0, 0.7, step=0.1,
-        )
+         key="auto_slider_L15572")
         st.session_state['sem_weight'] = st.slider(
             "Semantic weight", 0.0, 0.5, 0.2, step=0.1,
-        )
+         key="auto_slider_L15575")
         st.session_state['inf_weight'] = st.slider(
             "Inference weight", 0.0, 0.3, 0.1, step=0.05,
-        )
+         key="auto_slider_L15578")
 
         st.subheader("🔍 Query-Focused Graph Mode")
         st.checkbox("Build graph only for current query concepts", key="query_focused_build")
@@ -15597,7 +15597,7 @@ def render_sidebar() -> None:
         st.subheader("📈 Statistics")
         st.session_state['bootstrap_samples'] = st.slider(
             "Bootstrap samples", 100, 2000, 500, step=100,
-        )
+         key="auto_slider_L15598")
         def _sync_alpha_level():
             st.session_state['alpha_level'] = st.session_state[_SB_ALPHA_LEVEL_KEY]
         st.selectbox(
@@ -15616,11 +15616,11 @@ def render_sidebar() -> None:
                 "When enabled, clicking a node highlights connected nodes "
                 "with gold borders and overlays edge weights/relationship descriptions."
             ),
-        )
+         key="auto_checkbox_L15612")
         with st.expander("Node & Label Settings"):
             st.session_state['node_label_size'] = st.slider(
                 "Node label font size", 8, 24, 12, step=1,
-            )
+             key="auto_slider_L15621")
             def _sync_node_label_position():
                 st.session_state['node_label_position'] = st.session_state[_SB_NODE_LABEL_POS_KEY]
             st.selectbox(
@@ -15652,18 +15652,18 @@ def render_sidebar() -> None:
         st.session_state['use_abbreviated_labels'] = st.checkbox(
             "Use short labels (N1, N2...) for long names",
             value=False,
-        )
+         key="auto_checkbox_L15652")
         if st.session_state['use_abbreviated_labels']:
             st.session_state['max_label_length'] = st.slider(
                 "Max label length before abbreviation",
                 min_value=2, max_value=50, value=15, step=1,
-            )
+             key="auto_slider_L15657")
         else:
             st.session_state['max_label_length'] = 15
         st.session_state['show_definitions'] = st.checkbox(
             "📖 Show concept definitions in tooltips",
             value=True,
-        )
+         key="auto_checkbox_L15663")
         st.slider(
             "Tooltip font size", 10, 20, 13, step=1,
             key="tooltip_font_size",
@@ -15671,10 +15671,10 @@ def render_sidebar() -> None:
         with st.expander("Edge Label Settings"):
             st.session_state['edge_label_size'] = st.slider(
                 "Edge label font size", 6, 18, 10, step=1,
-            )
+             key="auto_slider_L15672")
             st.session_state['edge_label_color'] = st.color_picker(
                 "Edge label color", value="#000000",
-            )
+             key="auto_color_picker_L15675")
             def _sync_edge_label_position():
                 st.session_state['edge_label_position'] = st.session_state[_SB_EDGE_LABEL_POS_KEY]
             st.selectbox(
@@ -15906,18 +15906,18 @@ def render_sidebar() -> None:
 
         st.markdown("---")
         with st.expander("⚡ Performance Monitor"):
-            if st.button("Show Timing Report"):
+            if st.button("Show Timing Report", key="auto_button_L15909"):
                 report = PerformanceMonitor.get_report()
                 if report:
                     st.code(report, language="text")
                 else:
                     st.info("No timing data yet. Run analysis first.")
-            if st.button("Reset Timings"):
+            if st.button("Reset Timings", key="auto_button_L15915"):
                 PerformanceMonitor.reset()
                 st.success("Timing data reset!")
 
         st.markdown("---")
-        if st.button("🗑️ Clear Cache"):
+        if st.button("🗑️ Clear Cache", key="auto_button_L15920"):
             st.cache_resource.clear()
             st.cache_data.clear()
             gc.collect()
@@ -16026,7 +16026,7 @@ def main() -> None:
         return
     st.success(f"Loaded {len(successful_files)} file(s) | {len(df)} record(s)")
     file_names = [f[0] for f in successful_files]
-    selected_files = st.multiselect("Filter by source file", file_names, default=file_names)
+    selected_files = st.multiselect("Filter by source file", file_names, default=file_names, key="data_loading_source_files")
     if selected_files:
         df_filtered = df[df["_source_file"].isin(selected_files)].copy()
     else:
@@ -16047,7 +16047,7 @@ def main() -> None:
         "Select text columns for concept extraction:",
         options=text_cols,
         default=text_cols[:2] if len(text_cols) >= 2 else text_cols,
-    )
+     key="data_loading_text_columns")
     if not selected_text_cols:
         st.error("Please select at least one text column.")
         return
@@ -16056,7 +16056,7 @@ def main() -> None:
         "🚀 Build Concept Graph with Reasoning",
         type="primary",
         width="stretch",
-    )
+     key="auto_button_L16055")
 
     force_rebuild = st.session_state.pop("force_rebuild", False)
     should_build = build_clicked or force_rebuild
@@ -16469,7 +16469,7 @@ def main() -> None:
         # TAB 5: Export
         with tabs[5]:
             st.subheader("Export & Post-Processing")
-            if st.button("Generate Markdown Report"):
+            if st.button("Generate Markdown Report", key="auto_button_L16472"):
                 report = generate_analysis_report(nx_graph, valid_concepts, concept_abstract_map, top_scores, distill_df, st.session_state.get('burst_df'), st.session_state.get('drift_df'), st.session_state.get('genealogy_df'), st.session_state.get('bridge_df'), st.session_state.get('motifs'), val_metrics, df_filtered)
                 st.download_button("📄 Download Report", data=report.encode('utf-8'), file_name="domain_report.md", mime="text/markdown")
 
@@ -17155,12 +17155,12 @@ def render_ferroelectric_physics_demo_tab():
 
     with col1:
         st.markdown("### Parameters")
-        E_amp = st.slider("Applied Field (MV/m)", 1.0, 100.0, 5.0)
-        grid_size = st.selectbox("Grid Size", [16, 24, 32], index=1)
-        n_steps = st.slider("Steps per Cycle", 50, 300, 100)
+        E_amp = st.slider("Applied Field (MV/m)", 1.0, 100.0, 5.0, key="auto_slider_L17158")
+        grid_size = st.selectbox("Grid Size", [16, 24, 32], index=1, key="auto_selectbox_L17159")
+        n_steps = st.slider("Steps per Cycle", 50, 300, 100, key="auto_slider_L17160")
 
     with col2:
-        if st.button("Run Simulation", type="primary"):
+        if st.button("Run Simulation", type="primary", key="auto_button_L17163"):
             with st.spinner("Running TDGL simulation..."):
                 result = run_ferroelectric_demo(
                     grid_size=grid_size,
